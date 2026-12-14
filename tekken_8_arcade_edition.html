@@ -1,0 +1,1310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>TEKKEN 8 - Playable 3D-Style Arcade Web Edition</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    background: #07090f;
+    color: #fff;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+  }
+  #game-container {
+    position: relative;
+    width: 1024px;
+    height: 576px;
+    border: 3px solid #e11d48;
+    box-shadow: 0 0 40px rgba(225, 29, 72, 0.5);
+    background: #000;
+    overflow: hidden;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .overlay {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at center, rgba(15, 23, 42, 0.88), rgba(2, 6, 23, 0.98));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+    padding: 20px;
+    text-align: center;
+  }
+  .hidden { display: none !important; }
+  h1 {
+    font-size: 68px;
+    font-weight: 900;
+    letter-spacing: 6px;
+    font-style: italic;
+    background: linear-gradient(180deg, #ffffff 20%, #f43f5e 60%, #881337 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    text-shadow: 0 8px 25px rgba(244, 63, 94, 0.5);
+    margin-bottom: 4px;
+  }
+  .subtitle {
+    color: #38bdf8;
+    letter-spacing: 5px;
+    font-weight: 700;
+    font-size: 14px;
+    margin-bottom: 24px;
+    text-transform: uppercase;
+  }
+  .roster-grid {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .char-card {
+    width: 200px;
+    background: linear-gradient(145deg, #1e293b, #0f172a);
+    border: 2px solid #334155;
+    border-radius: 8px;
+    padding: 14px;
+    cursor: pointer;
+    transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+    text-align: left;
+  }
+  .char-card:hover, .char-card.selected {
+    transform: translateY(-5px);
+    border-color: #f43f5e;
+    box-shadow: 0 0 20px rgba(244, 63, 94, 0.5);
+  }
+  .char-card.selected {
+    background: linear-gradient(145deg, #311022, #0f172a);
+  }
+  .char-name {
+    font-size: 18px;
+    font-weight: 800;
+    color: #f8fafc;
+    margin-bottom: 4px;
+    text-transform: uppercase;
+  }
+  .char-style {
+    font-size: 11px;
+    color: #38bdf8;
+    font-weight: 600;
+    margin-bottom: 8px;
+  }
+  .stat-row {
+    font-size: 11px;
+    color: #cbd5e1;
+    margin-bottom: 4px;
+  }
+  .bar-bg {
+    width: 100%;
+    height: 6px;
+    background: #334155;
+    border-radius: 3px;
+    overflow: hidden;
+    margin-top: 2px;
+  }
+  .bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #f43f5e, #fb7185);
+  }
+  .controls-box {
+    display: flex;
+    gap: 24px;
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid #334155;
+    padding: 12px 20px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+    font-size: 12px;
+    color: #e2e8f0;
+  }
+  .controls-col h4 {
+    color: #fbbf24;
+    margin-bottom: 6px;
+    font-size: 13px;
+    text-transform: uppercase;
+  }
+  .key {
+    display: inline-block;
+    background: #334155;
+    border: 1px solid #64748b;
+    border-radius: 4px;
+    padding: 1px 6px;
+    font-family: monospace;
+    font-weight: bold;
+    color: #fff;
+  }
+  .btn-start {
+    background: linear-gradient(90deg, #e11d48, #be123c);
+    color: white;
+    border: none;
+    padding: 14px 44px;
+    font-size: 20px;
+    font-weight: 900;
+    letter-spacing: 3px;
+    border-radius: 6px;
+    cursor: pointer;
+    text-transform: uppercase;
+    box-shadow: 0 4px 20px rgba(225, 29, 72, 0.6);
+    transition: transform 0.1s, filter 0.1s;
+  }
+  .btn-start:hover {
+    transform: scale(1.04);
+    filter: brightness(1.15);
+  }
+  .mode-toggle {
+    margin-bottom: 16px;
+    display: flex;
+    gap: 10px;
+  }
+  .mode-btn {
+    background: #1e293b;
+    color: #94a3b8;
+    border: 1px solid #475569;
+    padding: 6px 16px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-weight: 700;
+    font-size: 12px;
+  }
+  .mode-btn.active {
+    background: #0284c7;
+    color: #fff;
+    border-color: #38bdf8;
+  }
+</style>
+</head>
+<body>
+
+<div id="game-container">
+  <canvas id="gameCanvas" width="1024" height="576"></canvas>
+
+  <!-- Title & Character Select Screen -->
+  <div id="menu-screen" class="overlay">
+    <h1>TEKKEN 8</h1>
+    <div class="subtitle">Fist Meets Fate // HTML5 Arcade Edition</div>
+
+    <div class="mode-toggle">
+      <button id="btn-1p" class="mode-btn active" onclick="setMode('CPU')">1P VS CPU (AI)</button>
+      <button id="btn-2p" class="mode-btn" onclick="setMode('PVP')">1P VS 2P (LOCAL)</button>
+    </div>
+
+    <div class="roster-grid" id="roster-grid"></div>
+
+    <div class="controls-box">
+      <div class="controls-col">
+        <h4>Player 1 Controls</h4>
+        <div><span class="key">A</span> / <span class="key">D</span> Move &nbsp;|&nbsp; <span class="key">W</span> Jump &nbsp;|&nbsp; <span class="key">S</span> Crouch / Low Guard</div>
+        <div style="margin-top:4px;"><span class="key">J</span> Left Punch (1) &nbsp;|&nbsp; <span class="key">K</span> Right Punch (2) &nbsp;|&nbsp; <span class="key">U</span> Left Kick (3) &nbsp;|&nbsp; <span class="key">I</span> Right Kick (4)</div>
+        <div style="margin-top:4px;"><span class="key">H</span> <b>HEAT BURST / SMASH</b> &nbsp;|&nbsp; <span class="key">R</span> <b>RAGE ART</b> (Low HP) &nbsp;|&nbsp; Hold Back to Block</div>
+      </div>
+      <div class="controls-col" id="p2-controls-info">
+        <h4>Player 2 (or AI)</h4>
+        <div><span class="key">&larr;</span> / <span class="key">&rarr;</span> Move &nbsp;|&nbsp; <span class="key">&uarr;</span> Jump &nbsp;|&nbsp; <span class="key">&darr;</span> Crouch</div>
+        <div style="margin-top:4px;"><span class="key">1</span> Punch 1 &nbsp;|&nbsp; <span class="key">2</span> Punch 2 &nbsp;|&nbsp; <span class="key">4</span> Kick 3 &nbsp;|&nbsp; <span class="key">5</span> Kick 4</div>
+        <div style="margin-top:4px;"><span class="key">3</span> <b>HEAT</b> &nbsp;|&nbsp; <span class="key">6</span> <b>RAGE ART</b> &nbsp;|&nbsp; Hold Back to Block</div>
+      </div>
+    </div>
+
+    <button class="btn-start" onclick="startGame()">GET READY FOR THE NEXT BATTLE</button>
+  </div>
+
+  <!-- Game Over / Rematch Overlay -->
+  <div id="end-screen" class="overlay hidden">
+    <h1 id="winner-title">YOU WIN</h1>
+    <div class="subtitle" id="winner-sub">THE KING OF IRON FIST TOURNAMENT</div>
+    <button class="btn-start" onclick="resetToMenu()">CHARACTER SELECT</button>
+    <button class="btn-start" style="margin-top:12px; background: linear-gradient(90deg, #0284c7, #0369a1);" onclick="startGame()">REMATCH</button>
+  </div>
+</div>
+
+<script>
+// ============================================================================
+// TEKKEN 8 ENGINE - WEB AUDIO SYNTHESIZER, COMBAT SYSTEM, HEAT, RAGE & AI
+// ============================================================================
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+// Web Audio API Sound Effects Engine (Zero External Files Needed)
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+let audioCtx = null;
+
+function initAudio() {
+  if (!audioCtx) audioCtx = new AudioCtx();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+}
+
+function playSound(type) {
+  if (!audioCtx) return;
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+
+  if (type === 'hit_light') {
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(180, now);
+    osc.frequency.exponentialRampToValueAtTime(45, now + 0.12);
+    gain.gain.setValueAtTime(0.35, now);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+    osc.start(now);
+    osc.stop(now + 0.12);
+  } else if (type === 'hit_heavy') {
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(130, now);
+    osc.frequency.exponentialRampToValueAtTime(28, now + 0.25);
+    gain.gain.setValueAtTime(0.5, now);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+    osc.start(now);
+    osc.stop(now + 0.25);
+  } else if (type === 'block') {
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(320, now);
+    osc.frequency.exponentialRampToValueAtTime(140, now + 0.08);
+    gain.gain.setValueAtTime(0.2, now);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+    osc.start(now);
+    osc.stop(now + 0.08);
+  } else if (type === 'heat') {
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(90, now);
+    osc.frequency.exponentialRampToValueAtTime(440, now + 0.35);
+    gain.gain.setValueAtTime(0.45, now);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
+    osc.start(now);
+    osc.stop(now + 0.4);
+  } else if (type === 'rage') {
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(65, now);
+    osc.frequency.linearRampToValueAtTime(520, now + 0.45);
+    gain.gain.setValueAtTime(0.55, now);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+    osc.start(now);
+    osc.stop(now + 0.5);
+  } else if (type === 'whiff') {
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(260, now);
+    osc.frequency.exponentialRampToValueAtTime(90, now + 0.09);
+    gain.gain.setValueAtTime(0.12, now);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.09);
+    osc.start(now);
+    osc.stop(now + 0.09);
+  }
+}
+
+// Fighter Roster inspired by Tekken 8 Icons
+const FIGHTERS = [
+  {
+    id: 'jin',
+    name: 'JIN KAZAMA',
+    style: 'Karate & Mishima Style',
+    power: 88, speed: 92, defense: 85,
+    primaryColor: '#1e293b',
+    accentColor: '#ef4444',
+    auraColor: '#f43f5e',
+    skinColor: '#f1c27d',
+    hairStyle: 'spiky_black',
+    glovesColor: '#dc2626',
+    heatSmashName: 'DEVIL BREAKER SLAM',
+    rageArtName: 'POLARITY RUSH: ZENITH'
+  },
+  {
+    id: 'kazuya',
+    name: 'KAZUYA MISHIMA',
+    style: 'Mishima-Style Fighting Karate',
+    power: 96, speed: 84, defense: 90,
+    primaryColor: '#312e81',
+    accentColor: '#a855f7',
+    auraColor: '#c084fc',
+    skinColor: '#eab676',
+    hairStyle: 'swept_black',
+    glovesColor: '#7e22ce',
+    heatSmashName: 'DEMONIC ELECTRIC WIND GOD',
+    rageArtName: 'DEVIL BLASTER OBLITERATION'
+  },
+  {
+    id: 'reina',
+    name: 'REINA',
+    style: 'Taido & Mishima Karate',
+    power: 84, speed: 98, defense: 80,
+    primaryColor: '#4c1d95',
+    accentColor: '#38bdf8',
+    auraColor: '#38bdf8',
+    skinColor: '#f5d0a9',
+    hairStyle: 'bob_purple',
+    glovesColor: '#0284c7',
+    heatSmashName: 'LIGHTNING THRUST TEMPEST',
+    rageArtName: 'SOVEREIGN THUNDER STRIKE'
+  },
+  {
+    id: 'paul',
+    name: 'PAUL PHOENIX',
+    style: 'Integrated Martial Arts (Judo)',
+    power: 100, speed: 78, defense: 88,
+    primaryColor: '#991b1b',
+    accentColor: '#f59e0b',
+    auraColor: '#fbbf24',
+    skinColor: '#f1c27d',
+    hairStyle: 'tall_blonde',
+    glovesColor: '#111827',
+    heatSmashName: 'BURNING PHOENIX SMASHER',
+    rageArtName: 'ULTIMATE DEATHFIST'
+  }
+];
+
+let selectedP1Index = 0;
+let selectedP2Index = 1;
+let gameMode = 'CPU'; // 'CPU' or 'PVP'
+
+// Populate Roster UI
+function renderRoster() {
+  const grid = document.getElementById('roster-grid');
+  grid.innerHTML = '';
+  FIGHTERS.forEach((f, idx) => {
+    const card = document.createElement('div');
+    card.className = 'char-card' + (idx === selectedP1Index ? ' selected' : '');
+    card.onclick = () => {
+      selectedP1Index = idx;
+      selectedP2Index = (idx + 1) % FIGHTERS.length;
+      renderRoster();
+    };
+    card.innerHTML = `
+      <div class="char-name">${f.name}</div>
+      <div class="char-style">${f.style}</div>
+      <div class="stat-row">POWER <div class="bar-bg"><div class="bar-fill" style="width:${f.power}%"></div></div></div>
+      <div class="stat-row">SPEED <div class="bar-bg"><div class="bar-fill" style="width:${f.speed}%"></div></div></div>
+      <div class="stat-row">DEFENSE <div class="bar-bg"><div class="bar-fill" style="width:${f.defense}%"></div></div></div>
+    `;
+    grid.appendChild(card);
+  });
+}
+renderRoster();
+
+function setMode(mode) {
+  gameMode = mode;
+  document.getElementById('btn-1p').classList.toggle('active', mode === 'CPU');
+  document.getElementById('btn-2p').classList.toggle('active', mode === 'PVP');
+}
+
+// Game State Variables
+const GROUND_Y = 485;
+const STAGE_LEFT = 70;
+const STAGE_RIGHT = 954;
+const GRAVITY = 0.78;
+
+let gameState = 'MENU'; // MENU, INTRO, FIGHT, ROUND_OVER, MATCH_OVER
+let roundNumber = 1;
+let roundTimer = 60;
+let timerAccumulator = 0;
+let hitstopFrames = 0;
+let screenShake = 0;
+let slowMoFrames = 0;
+let bannerText = '';
+let bannerSub = '';
+let bannerTimer = 0;
+
+let particles = [];
+let floatingTexts = [];
+let keys = {};
+
+window.addEventListener('keydown', (e) => {
+  keys[e.code] = true;
+  if (gameState === 'FIGHT') {
+    handleActionInput(e.code);
+  }
+});
+window.addEventListener('keyup', (e) => {
+  keys[e.code] = false;
+});
+
+// Move Definitions (Tekken 4-Button Limb System: 1=LP, 2=RP, 3=LK, 4=RK)
+const MOVES = {
+  '1': { name: 'LEFT JAB', damage: 11, startup: 4, active: 5, recovery: 8, range: 92, height: 'high', pushback: 18, launch: 0, chip: 2 },
+  '2': { name: 'RIGHT STRAIGHT', damage: 17, startup: 7, active: 6, recovery: 12, range: 105, height: 'high', pushback: 28, launch: 0, chip: 4 },
+  '3': { name: 'AXE KICK', damage: 21, startup: 9, active: 7, recovery: 15, range: 115, height: 'mid', pushback: 34, launch: 0, chip: 6 },
+  '4': { name: 'SWEEP KICK', damage: 16, startup: 8, active: 6, recovery: 14, range: 110, height: 'low', pushback: 22, launch: 0, chip: 3 },
+  'LAUNCHER': { name: 'WIND GOD UPPERCUT', damage: 24, startup: 10, active: 7, recovery: 18, range: 98, height: 'mid', pushback: 15, launch: -15.5, chip: 7 },
+  'HEAT_BURST': { name: 'HEAT BURST', damage: 18, startup: 8, active: 8, recovery: 14, range: 125, height: 'mid', pushback: 45, launch: 0, chip: 8 },
+  'HEAT_SMASH': { name: 'HEAT SMASH', damage: 46, startup: 11, active: 9, recovery: 22, range: 140, height: 'mid', pushback: 75, launch: -11, chip: 14 },
+  'RAGE_ART': { name: 'RAGE ART', damage: 68, startup: 14, active: 10, recovery: 28, range: 155, height: 'mid', pushback: 95, launch: -14, chip: 0 }
+};
+
+class Fighter {
+  constructor(template, x, facing, isPlayer1) {
+    this.template = template;
+    this.isPlayer1 = isPlayer1;
+    this.roundsWon = 0;
+    this.resetForRound(x, facing);
+  }
+
+  resetForRound(x, facing) {
+    this.x = x;
+    this.y = GROUND_Y;
+    this.vx = 0;
+    this.vy = 0;
+    this.facing = facing; // 1 = right, -1 = left
+    this.maxHp = 200;
+    this.hp = 200;
+    this.recoverableHp = 200; // Tekken 8 Recoverable Gauge Mechanic!
+    this.heatEnergy = 100;
+    this.heatActive = false;
+    this.heatUsedThisRound = false;
+    this.rageActive = false;
+    this.rageArtUsed = false;
+
+    this.state = 'IDLE'; // IDLE, WALK, CROUCH, JUMP, ATTACK, HITSTUN, BLOCKSTUN, KNOCKDOWN
+    this.stateTimer = 0;
+    this.currentMove = null;
+    this.moveFrame = 0;
+    this.hasHitCurrentMove = false;
+    this.comboCount = 0;
+    this.comboDamage = 0;
+    this.animCycle = 0;
+    this.aiCooldown = 0;
+  }
+
+  isGrounded() {
+    return this.y >= GROUND_Y;
+  }
+
+  isBlocking(attackHeight) {
+    if (this.state === 'ATTACK' || this.state === 'HITSTUN' || this.state === 'KNOCKDOWN' || !this.isGrounded()) return false;
+    const holdingBack = this.isPlayer1
+      ? (this.facing === 1 ? keys['KeyA'] : keys['KeyD'])
+      : (gameMode === 'PVP' ? (this.facing === 1 ? keys['ArrowLeft'] : keys['ArrowRight']) : this.aiBlocking);
+    const crouching = this.state === 'CROUCH';
+    if (!holdingBack) return false;
+    if (attackHeight === 'low') return crouching;
+    if (attackHeight === 'mid') return !crouching;
+    return true; // high can be blocked standing or crouching
+  }
+
+  startMove(moveKey) {
+    if (this.state !== 'IDLE' && this.state !== 'WALK' && this.state !== 'CROUCH') return;
+    const move = MOVES[moveKey];
+    if (!move) return;
+
+    this.state = 'ATTACK';
+    this.currentMove = { key: moveKey, ...move };
+    this.moveFrame = 0;
+    this.hasHitCurrentMove = false;
+    playSound('whiff');
+  }
+
+  activateHeat() {
+    if (this.state !== 'IDLE' && this.state !== 'WALK' && this.state !== 'CROUCH') return;
+    if (!this.heatActive && !this.heatUsedThisRound) {
+      this.heatActive = true;
+      this.heatUsedThisRound = true;
+      this.heatEnergy = 100;
+      playSound('heat');
+      spawnBurst(this.x, this.y - 60, this.template.auraColor, 30);
+      addFloatingText(this.x, this.y - 130, 'HEAT ENGAGED!', '#38bdf8');
+      this.startMove('HEAT_BURST');
+    } else if (this.heatActive) {
+      // Heat Smash consumes remaining Heat
+      this.heatActive = false;
+      this.heatEnergy = 0;
+      playSound('heat');
+      spawnBurst(this.x, this.y - 60, '#fbbf24', 35);
+      addFloatingText(this.x, this.y - 135, this.template.heatSmashName, '#fbbf24');
+      this.startMove('HEAT_SMASH');
+    }
+  }
+
+  activateRageArt() {
+    if (!this.rageActive || this.rageArtUsed) return;
+    if (this.state !== 'IDLE' && this.state !== 'WALK' && this.state !== 'CROUCH') return;
+    this.rageArtUsed = true;
+    playSound('rage');
+    hitstopFrames = 14;
+    screenShake = 14;
+    spawnBurst(this.x, this.y - 60, '#ef4444', 45);
+    addFloatingText(this.x, this.y - 140, 'RAGE ART: ' + this.template.rageArtName, '#f43f5e');
+    this.startMove('RAGE_ART');
+  }
+
+  update(opponent) {
+    this.animCycle += 0.14;
+
+    // Rage Threshold (Under 25% HP)
+    if (this.hp > 0 && this.hp <= this.maxHp * 0.25 && !this.rageActive) {
+      this.rageActive = true;
+      playSound('rage');
+      addFloatingText(this.x, this.y - 125, 'RAGE ACTIVATED!', '#ef4444');
+    }
+
+    // Heat Timer Drain
+    if (this.heatActive) {
+      this.heatEnergy -= 0.14;
+      if (Math.random() < 0.35) {
+        particles.push({
+          x: this.x + (Math.random() - 0.5) * 40,
+          y: this.y - Math.random() * 95,
+          vx: (Math.random() - 0.5) * 1.5,
+          vy: -1.5 - Math.random() * 2,
+          life: 18,
+          maxLife: 18,
+          color: this.template.auraColor,
+          size: 4
+        });
+      }
+      if (this.heatEnergy <= 0) {
+        this.heatEnergy = 0;
+        this.heatActive = false;
+      }
+    }
+
+    // Face opponent when grounded & neutral
+    if (this.isGrounded() && (this.state === 'IDLE' || this.state === 'WALK' || this.state === 'CROUCH')) {
+      this.facing = opponent.x >= this.x ? 1 : -1;
+    }
+
+    // Gravity & Vertical Physics
+    if (!this.isGrounded() || this.vy < 0) {
+      this.y += this.vy;
+      this.vy += GRAVITY;
+      if (this.y >= GROUND_Y) {
+        this.y = GROUND_Y;
+        this.vy = 0;
+        if (this.state === 'JUMP') this.state = 'IDLE';
+        if (this.state === 'KNOCKDOWN') {
+          this.stateTimer = 18;
+          spawnBurst(this.x, GROUND_Y, '#94a3b8', 12);
+        }
+      }
+    }
+
+    // Horizontal Velocity Friction
+    this.x += this.vx;
+    this.vx *= 0.82;
+    if (Math.abs(this.vx) < 0.2) this.vx = 0;
+
+    // Stage Wall Boundaries (Wall Splats / Stage Limits)
+    if (this.x < STAGE_LEFT) this.x = STAGE_LEFT;
+    if (this.x > STAGE_RIGHT) this.x = STAGE_RIGHT;
+
+    // Prevent walking through opponent
+    const dist = Math.abs(this.x - opponent.x);
+    if (dist < 48 && this.isGrounded() && opponent.isGrounded()) {
+      const push = (48 - dist) * 0.5;
+      if (this.x < opponent.x) {
+        this.x -= push;
+        opponent.x += push;
+      } else {
+        this.x += push;
+        opponent.x -= push;
+      }
+    }
+
+    // State Machine
+    if (this.state === 'HITSTUN' || this.state === 'BLOCKSTUN' || this.state === 'KNOCKDOWN') {
+      this.stateTimer--;
+      if (this.stateTimer <= 0 && this.isGrounded()) {
+        this.state = 'IDLE';
+        opponent.comboCount = 0;
+        opponent.comboDamage = 0;
+      }
+      return;
+    }
+
+    if (this.state === 'ATTACK' && this.currentMove) {
+      this.moveFrame++;
+      const m = this.currentMove;
+      // Forward lunge during startup/active
+      if (this.moveFrame <= m.startup + 2) {
+        this.x += this.facing * 2.2;
+      }
+      // Active Hitbox Window
+      if (this.moveFrame >= m.startup && this.moveFrame <= m.startup + m.active && !this.hasHitCurrentMove) {
+        const reachX = this.x + this.facing * m.range;
+        const horizontalHit = this.facing === 1
+          ? (opponent.x >= this.x - 10 && opponent.x <= reachX + 25)
+          : (opponent.x <= this.x + 10 && opponent.x >= reachX - 25);
+        const verticalHit = Math.abs(this.y - opponent.y) < 75;
+
+        if (horizontalHit && verticalHit) {
+          this.hasHitCurrentMove = true;
+          resolveHit(this, opponent, m);
+        }
+      }
+      if (this.moveFrame >= m.startup + m.active + m.recovery) {
+        this.state = 'IDLE';
+        this.currentMove = null;
+      }
+      return;
+    }
+
+    // Movement Input (Player 1, Player 2, or AI)
+    if (this.isPlayer1) {
+      this.handleHumanMovement('KeyA', 'KeyD', 'KeyW', 'KeyS');
+    } else if (gameMode === 'PVP') {
+      this.handleHumanMovement('ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown');
+    } else {
+      this.handleAIMovement(opponent);
+    }
+  }
+
+  handleHumanMovement(leftKey, rightKey, upKey, downKey) {
+    if (!this.isGrounded()) return;
+    const speed = 4.2 + (this.template.speed - 80) * 0.05;
+    if (keys[downKey]) {
+      this.state = 'CROUCH';
+      return;
+    }
+    if (keys[upKey]) {
+      this.state = 'JUMP';
+      this.vy = -14.5;
+      if (keys[leftKey]) this.vx = -speed * 1.1;
+      if (keys[rightKey]) this.vx = speed * 1.1;
+      return;
+    }
+    if (keys[leftKey]) {
+      this.state = 'WALK';
+      this.x -= speed * (this.facing === -1 ? 1.15 : 0.85);
+    } else if (keys[rightKey]) {
+      this.state = 'WALK';
+      this.x += speed * (this.facing === 1 ? 1.15 : 0.85);
+    } else {
+      this.state = 'IDLE';
+    }
+  }
+
+  handleAIMovement(opponent) {
+    this.aiBlocking = false;
+    if (this.aiCooldown > 0) {
+      this.aiCooldown--;
+      return;
+    }
+    const dist = Math.abs(this.x - opponent.x);
+    const speed = 3.8 + (this.template.speed - 80) * 0.04;
+
+    // Defensive reaction if player is attacking close
+    if (opponent.state === 'ATTACK' && dist < 140 && Math.random() < 0.65) {
+      this.aiBlocking = true;
+      this.state = 'WALK';
+      this.x -= this.facing * speed * 0.7;
+      return;
+    }
+
+    // Trigger Heat or Rage Art smartly
+    if (this.rageActive && !this.rageArtUsed && dist < 145 && Math.random() < 0.08) {
+      this.activateRageArt();
+      this.aiCooldown = 25;
+      return;
+    }
+    if (!this.heatActive && !this.heatUsedThisRound && dist < 120 && Math.random() < 0.03) {
+      this.activateHeat();
+      this.aiCooldown = 25;
+      return;
+    }
+    if (this.heatActive && this.heatEnergy < 30 && dist < 130 && Math.random() < 0.12) {
+      this.activateHeat(); // Heat Smash!
+      this.aiCooldown = 25;
+      return;
+    }
+
+    // Approach or Attack
+    if (dist > 105) {
+      this.state = 'WALK';
+      this.x += this.facing * speed;
+    } else {
+      const roll = Math.random();
+      if (roll < 0.25) {
+        this.startMove('1');
+        this.aiCooldown = 14;
+      } else if (roll < 0.48) {
+        this.startMove('2');
+        this.aiCooldown = 18;
+      } else if (roll < 0.68) {
+        this.startMove('3');
+        this.aiCooldown = 22;
+      } else if (roll < 0.85) {
+        this.startMove('4');
+        this.aiCooldown = 20;
+      } else if (roll < 0.94) {
+        this.startMove('LAUNCHER');
+        this.aiCooldown = 26;
+      } else {
+        this.state = 'WALK';
+        this.x -= this.facing * speed;
+        this.aiCooldown = 10;
+      }
+    }
+  }
+}
+
+function resolveHit(attacker, defender, move) {
+  const hitX = (attacker.x + defender.x) * 0.5;
+  const hitY = defender.y - (move.height === 'low' ? 25 : 68);
+
+  // Check Guard / Block
+  if (defender.isBlocking(move.height)) {
+    playSound('block');
+    defender.state = 'BLOCKSTUN';
+    defender.stateTimer = 11;
+    defender.vx = attacker.facing * (move.pushback * 0.35);
+
+    // Tekken 8 Chip Damage during Heat or Heavy Moves!
+    const chipDmg = attacker.heatActive ? Math.ceil(move.chip * 1.5) : move.chip;
+    if (chipDmg > 0 && defender.hp > chipDmg + 1) {
+      defender.hp -= chipDmg;
+      addFloatingText(hitX, hitY - 25, 'CHIP -' + chipDmg, '#38bdf8');
+    } else {
+      addFloatingText(hitX, hitY - 25, 'GUARD', '#94a3b8');
+    }
+    spawnBurst(hitX, hitY, '#38bdf8', 14);
+    return;
+  }
+
+  // Clean Hit!
+  const powerScale = 0.85 + (attacker.template.power / 100) * 0.3;
+  const heatScale = attacker.heatActive ? 1.18 : 1.0;
+  const rageScale = attacker.rageActive ? 1.15 : 1.0;
+  const comboScaling = Math.max(0.55, 1 - attacker.comboCount * 0.1);
+  const finalDamage = Math.round(move.damage * powerScale * heatScale * rageScale * comboScaling);
+
+  defender.hp = Math.max(0, defender.hp - finalDamage);
+  // Recoverable health retains 45% of damage taken
+  defender.recoverableHp = Math.max(defender.hp, defender.recoverableHp - Math.round(finalDamage * 0.55));
+  // Attacker recovers some white health on hit (Tekken 8 Aggression mechanic!)
+  attacker.hp = Math.min(attacker.recoverableHp, attacker.hp + Math.round(finalDamage * 0.35));
+
+  attacker.comboCount++;
+  attacker.comboDamage += finalDamage;
+
+  // Hit Effects
+  const isHeavy = finalDamage >= 22;
+  playSound(isHeavy ? 'hit_heavy' : 'hit_light');
+  hitstopFrames = isHeavy ? 8 : 4;
+  screenShake = isHeavy ? 10 : 4;
+  spawnBurst(hitX, hitY, attacker.template.auraColor, isHeavy ? 28 : 16);
+
+  if (attacker.comboCount > 1) {
+    addFloatingText(hitX, hitY - 35, `${attacker.comboCount} HIT COMBO! (${attacker.comboDamage})`, '#fbbf24');
+  } else {
+    addFloatingText(hitX, hitY - 25, `-${finalDamage}`, '#f43f5e');
+  }
+
+  // Launch or Knockback
+  if (move.launch < 0) {
+    defender.state = 'KNOCKDOWN';
+    defender.vy = move.launch;
+    defender.vx = attacker.facing * 7.5;
+    defender.stateTimer = 30;
+  } else {
+    defender.state = 'HITSTUN';
+    defender.stateTimer = 15;
+    defender.vx = attacker.facing * (move.pushback * 0.42);
+  }
+
+  // Check K.O.
+  if (defender.hp <= 0) {
+    triggerKO(attacker, defender);
+  }
+}
+
+function handleActionInput(code) {
+  // Player 1 Inputs
+  if (p1) {
+    if (code === 'KeyJ') p1.startMove('1');
+    if (code === 'KeyK') p1.startMove(keys['KeyW'] || keys['KeyS'] ? 'LAUNCHER' : '2');
+    if (code === 'KeyU') p1.startMove('3');
+    if (code === 'KeyI') p1.startMove('4');
+    if (code === 'KeyH') p1.activateHeat();
+    if (code === 'KeyR') p1.activateRageArt();
+  }
+  // Player 2 Inputs (Local PVP)
+  if (p2 && gameMode === 'PVP') {
+    if (code === 'Numpad1' || code === 'Digit1') p2.startMove('1');
+    if (code === 'Numpad2' || code === 'Digit2') p2.startMove(keys['ArrowUp'] || keys['ArrowDown'] ? 'LAUNCHER' : '2');
+    if (code === 'Numpad4' || code === 'Digit4') p2.startMove('3');
+    if (code === 'Numpad5' || code === 'Digit5') p2.startMove('4');
+    if (code === 'Numpad3' || code === 'Digit3') p2.activateHeat();
+    if (code === 'Numpad6' || code === 'Digit6') p2.activateRageArt();
+  }
+}
+
+let p1 = null;
+let p2 = null;
+
+function startGame() {
+  initAudio();
+  document.getElementById('menu-screen').classList.add('hidden');
+  document.getElementById('end-screen').classList.add('hidden');
+
+  p1 = new Fighter(FIGHTERS[selectedP1Index], 290, 1, true);
+  p2 = new Fighter(FIGHTERS[selectedP2Index], 734, -1, false);
+  roundNumber = 1;
+  startRound();
+}
+
+function startRound() {
+  p1.resetForRound(290, 1);
+  p2.resetForRound(734, -1);
+  roundTimer = 60;
+  timerAccumulator = 0;
+  particles = [];
+  floatingTexts = [];
+  gameState = 'INTRO';
+  showBanner(`ROUND ${roundNumber}`, 'FIGHT!', 75, () => {
+    gameState = 'FIGHT';
+  });
+}
+
+let bannerCallback = null;
+function showBanner(main, sub, duration, cb) {
+  bannerText = main;
+  bannerSub = sub;
+  bannerTimer = duration;
+  bannerCallback = cb || null;
+}
+
+function triggerKO(winner, loser) {
+  gameState = 'ROUND_OVER';
+  slowMoFrames = 45;
+  screenShake = 18;
+  winner.roundsWon++;
+  const isPerfect = winner.hp === winner.maxHp;
+  showBanner(isPerfect ? 'PERFECT K.O.!' : 'K.O.!', `${winner.template.name} WINS ROUND ${roundNumber}`, 130, () => {
+    if (winner.roundsWon >= 2) {
+      gameState = 'MATCH_OVER';
+      document.getElementById('winner-title').innerText = `${winner.template.name} WINS`;
+      document.getElementById('winner-sub').innerText = `FINAL SCORE: ${p1.roundsWon} - ${p2.roundsWon}`;
+      document.getElementById('end-screen').classList.remove('hidden');
+    } else {
+      roundNumber++;
+      startRound();
+    }
+  });
+}
+
+function resetToMenu() {
+  gameState = 'MENU';
+  document.getElementById('end-screen').classList.add('hidden');
+  document.getElementById('menu-screen').classList.remove('hidden');
+}
+
+// Visual Effects Helpers
+function spawnBurst(x, y, color, count) {
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 2 + Math.random() * 7;
+    particles.push({
+      x, y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 1.5,
+      life: 20 + Math.random() * 15,
+      maxLife: 35,
+      color,
+      size: 3 + Math.random() * 4
+    });
+  }
+}
+
+function addFloatingText(x, y, text, color) {
+  floatingTexts.push({ x, y, text, color, life: 48 });
+}
+
+// ============================================================================
+// RENDERING ENGINE (URBAN TIMES SQUARE / ARENA STAGE, FIGHTERS, TEKKEN 8 HUD)
+// ============================================================================
+function drawStage() {
+  // Sky & Deep Cyberpunk City Gradient
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+  skyGrad.addColorStop(0, '#040711');
+  skyGrad.addColorStop(0.55, '#0f172a');
+  skyGrad.addColorStop(1, '#1e1b4b');
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Distant Skyscrapers & Neon Billboards
+  const buildings = [
+    { x: 40, w: 110, h: 320, neon: '#e11d48' },
+    { x: 170, w: 130, h: 380, neon: '#0284c7' },
+    { x: 330, w: 95, h: 270, neon: '#f59e0b' },
+    { x: 590, w: 120, h: 350, neon: '#9333ea' },
+    { x: 740, w: 115, h: 310, neon: '#e11d48' },
+    { x: 880, w: 110, h: 360, neon: '#38bdf8' }
+  ];
+  buildings.forEach((b, i) => {
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(b.x, GROUND_Y - b.h, b.w, b.h);
+    ctx.strokeStyle = b.neon;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(b.x + 10, GROUND_Y - b.h + 25, b.w - 20, 48);
+    ctx.fillStyle = b.neon;
+    ctx.globalAlpha = 0.22;
+    ctx.fillRect(b.x + 10, GROUND_Y - b.h + 25, b.w - 20, 48);
+    ctx.globalAlpha = 1.0;
+
+    // Window grid
+    ctx.fillStyle = '#1e293b';
+    for (let wy = GROUND_Y - b.h + 90; wy < GROUND_Y - 20; wy += 24) {
+      for (let wx = b.x + 14; wx < b.x + b.w - 18; wx += 22) {
+        if ((wx + wy + i) % 3 === 0) ctx.fillRect(wx, wy, 10, 12);
+      }
+    }
+  });
+
+  // Perspective Arena Floor
+  const floorGrad = ctx.createLinearGradient(0, GROUND_Y - 15, 0, canvas.height);
+  floorGrad.addColorStop(0, '#1e293b');
+  floorGrad.addColorStop(0.3, '#0f172a');
+  floorGrad.addColorStop(1, '#020617');
+  ctx.fillStyle = floorGrad;
+  ctx.fillRect(0, GROUND_Y - 12, canvas.width, canvas.height - GROUND_Y + 12);
+
+  // Glowing Arena Grid Lines
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, GROUND_Y);
+  ctx.lineTo(canvas.width, GROUND_Y);
+  ctx.stroke();
+
+  for (let gx = 64; gx < canvas.width; gx += 128) {
+    ctx.beginPath();
+    ctx.moveTo(gx, GROUND_Y);
+    ctx.lineTo(gx + (gx - 512) * 0.35, canvas.height);
+    ctx.stroke();
+  }
+}
+
+function drawFighter(f) {
+  ctx.save();
+  ctx.translate(f.x, f.y);
+
+  // Contact Shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.55)';
+  ctx.beginPath();
+  ctx.ellipse(0, 4, 34, 9, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Heat / Rage Aura Glow
+  if (f.heatActive || f.rageActive) {
+    const auraColor = f.heatActive ? f.template.auraColor : '#ef4444';
+    const grad = ctx.createRadialGradient(0, -65, 10, 0, -65, 72);
+    grad.addColorStop(0, auraColor);
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.globalAlpha = 0.45 + Math.sin(f.animCycle * 2) * 0.15;
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(0, -65, 72, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1.0;
+  }
+
+  ctx.scale(f.facing, 1);
+
+  const isCrouching = f.state === 'CROUCH';
+  const isKnocked = f.state === 'KNOCKDOWN';
+  if (isKnocked) {
+    ctx.translate(0, -18);
+    ctx.rotate(-Math.PI / 2.2);
+  }
+
+  const crouchOffset = isCrouching ? 26 : 0;
+  const idleBob = f.state === 'IDLE' ? Math.sin(f.animCycle) * 3 : 0;
+  const walkStride = f.state === 'WALK' ? Math.sin(f.animCycle * 1.8) * 14 : 0;
+
+  // Back Leg
+  ctx.strokeStyle = f.template.primaryColor;
+  ctx.lineWidth = 14;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-6, -48 + crouchOffset);
+  ctx.lineTo(-14 - walkStride, -22 + crouchOffset * 0.5);
+  ctx.lineTo(-18 - walkStride, -4);
+  ctx.stroke();
+
+  // Front Leg (or Kick Extension)
+  let kickExtendX = 16 + walkStride;
+  let kickExtendY = -4;
+  if (f.state === 'ATTACK' && (f.currentMove.key === '3' || f.currentMove.key === '4')) {
+    kickExtendX = f.currentMove.range * 0.85;
+    kickExtendY = f.currentMove.key === '4' ? -12 : -72;
+  }
+  ctx.beginPath();
+  ctx.moveTo(8, -48 + crouchOffset);
+  ctx.lineTo(14 + walkStride * 0.5, -24 + crouchOffset * 0.5);
+  ctx.lineTo(kickExtendX, kickExtendY);
+  ctx.stroke();
+
+  // Torso / Martial Arts Gi or Jacket
+  ctx.fillStyle = f.template.primaryColor;
+  ctx.beginPath();
+  ctx.roundRect(-18, -96 + crouchOffset + idleBob, 36, 52 - crouchOffset * 0.3, 8);
+  ctx.fill();
+
+  // Accent Trim / Belt
+  ctx.fillStyle = f.template.accentColor;
+  ctx.fillRect(-18, -54 + crouchOffset + idleBob, 36, 7);
+
+  // Head
+  ctx.fillStyle = f.template.skinColor;
+  ctx.beginPath();
+  ctx.arc(2, -112 + crouchOffset + idleBob, 14, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Distinct Hairstyles
+  ctx.fillStyle = f.template.hairStyle === 'tall_blonde' ? '#facc15' :
+                  f.template.hairStyle === 'bob_purple' ? '#6d28d9' : '#090d16';
+  ctx.beginPath();
+  if (f.template.hairStyle === 'tall_blonde') {
+    ctx.fillRect(-9, -148 + crouchOffset + idleBob, 22, 30);
+  } else {
+    ctx.moveTo(-14, -114 + crouchOffset + idleBob);
+    ctx.lineTo(-6, -134 + crouchOffset + idleBob);
+    ctx.lineTo(6, -128 + crouchOffset + idleBob);
+    ctx.lineTo(16, -133 + crouchOffset + idleBob);
+    ctx.lineTo(16, -112 + crouchOffset + idleBob);
+    ctx.fill();
+  }
+
+  // Arms & Gloves (Punch / Heat / Rage Art Extension)
+  let punchX = 24;
+  let punchY = -82 + crouchOffset + idleBob;
+  if (f.state === 'ATTACK' && f.currentMove.key !== '3' && f.currentMove.key !== '4') {
+    punchX = f.currentMove.range * 0.85;
+    punchY = f.currentMove.key === 'LAUNCHER' ? -105 : -82 + crouchOffset;
+  }
+
+  ctx.strokeStyle = f.template.skinColor;
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  ctx.moveTo(10, -88 + crouchOffset + idleBob);
+  ctx.lineTo(punchX, punchY);
+  ctx.stroke();
+
+  // Mishima / Fighter Gauntlet Glove
+  ctx.fillStyle = f.template.glovesColor;
+  ctx.beginPath();
+  ctx.arc(punchX, punchY, 9, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Active Attack Slash Trail
+  if (f.state === 'ATTACK' && f.moveFrame >= f.currentMove.startup && f.moveFrame <= f.currentMove.startup + f.currentMove.active) {
+    ctx.strokeStyle = f.heatActive ? '#38bdf8' : f.template.auraColor;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(punchX * 0.7, punchY, 34, -0.7, 0.7);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+function drawHUD() {
+  if (!p1 || !p2) return;
+
+  // Top Bar Layout
+  const barWidth = 390;
+  const barHeight = 24;
+  const topY = 28;
+
+  // Player 1 Health Bar (Right-to-Left depletion from center)
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(60, topY, barWidth, barHeight);
+  // Recoverable Health (White/Grey Gauge)
+  const p1RecW = (p1.recoverableHp / p1.maxHp) * barWidth;
+  ctx.fillStyle = '#cbd5e1';
+  ctx.fillRect(60 + (barWidth - p1RecW), topY, p1RecW, barHeight);
+  // Current Health
+  const p1HpW = (p1.hp / p1.maxHp) * barWidth;
+  const p1Grad = ctx.createLinearGradient(60, 0, 60 + barWidth, 0);
+  p1Grad.addColorStop(0, p1.rageActive ? '#ef4444' : '#eab308');
+  p1Grad.addColorStop(1, p1.rageActive ? '#991b1b' : '#22c55e');
+  ctx.fillStyle = p1Grad;
+  ctx.fillRect(60 + (barWidth - p1HpW), topY, p1HpW, barHeight);
+  ctx.strokeStyle = '#f8fafc';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(60, topY, barWidth, barHeight);
+
+  // Player 2 Health Bar (Left-to-Right from center)
+  const p2X = canvas.width - 60 - barWidth;
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(p2X, topY, barWidth, barHeight);
+  const p2RecW = (p2.recoverableHp / p2.maxHp) * barWidth;
+  ctx.fillStyle = '#cbd5e1';
+  ctx.fillRect(p2X, topY, p2RecW, barHeight);
+  const p2HpW = (p2.hp / p2.maxHp) * barWidth;
+  const p2Grad = ctx.createLinearGradient(p2X, 0, p2X + barWidth, 0);
+  p2Grad.addColorStop(0, p2.rageActive ? '#991b1b' : '#22c55e');
+  p2Grad.addColorStop(1, p2.rageActive ? '#ef4444' : '#eab308');
+  ctx.fillStyle = p2Grad;
+  ctx.fillRect(p2X, topY, p2HpW, barHeight);
+  ctx.strokeRect(p2X, topY, barWidth, barHeight);
+
+  // Heat Gauges underneath Health Bars
+  const heatW = 220;
+  const heatH = 10;
+  // P1 Heat
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(60 + barWidth - heatW, topY + barHeight + 6, heatW, heatH);
+  if (!p1.heatUsedThisRound || p1.heatActive) {
+    ctx.fillStyle = p1.heatActive ? '#38bdf8' : '#0284c7';
+    const curW = (p1.heatEnergy / 100) * heatW;
+    ctx.fillRect(60 + barWidth - curW, topY + barHeight + 6, curW, heatH);
+  }
+  // P2 Heat
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(p2X, topY + barHeight + 6, heatW, heatH);
+  if (!p2.heatUsedThisRound || p2.heatActive) {
+    ctx.fillStyle = p2.heatActive ? '#38bdf8' : '#0284c7';
+    const curW = (p2.heatEnergy / 100) * heatW;
+    ctx.fillRect(p2X, topY + barHeight + 6, curW, heatH);
+  }
+
+  // Fighter Names & Round Win Orbs
+  ctx.font = 'bold 16px Segoe UI';
+  ctx.fillStyle = '#f8fafc';
+  ctx.textAlign = 'left';
+  ctx.fillText(p1.template.name + (p1.rageActive ? ' [RAGE]' : ''), 60, topY - 7);
+  ctx.textAlign = 'right';
+  ctx.fillText((p2.rageActive ? '[RAGE] ' : '') + p2.template.name, canvas.width - 60, topY - 7);
+
+  for (let r = 0; r < 2; r++) {
+    ctx.beginPath();
+    ctx.arc(60 + r * 18, topY + barHeight + 13, 6, 0, Math.PI * 2);
+    ctx.fillStyle = r < p1.roundsWon ? '#f43f5e' : '#334155';
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(canvas.width - 60 - r * 18, topY + barHeight + 13, 6, 0, Math.PI * 2);
+    ctx.fillStyle = r < p2.roundsWon ? '#f43f5e' : '#334155';
+    ctx.fill();
+  }
+
+  // Center Timer
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath();
+  ctx.arc(canvas.width / 2, topY + 14, 30, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#f43f5e';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  ctx.fillStyle = roundTimer <= 10 ? '#f43f5e' : '#ffffff';
+  ctx.font = '900 28px Segoe UI';
+  ctx.textAlign = 'center';
+  ctx.fillText(Math.ceil(roundTimer), canvas.width / 2, topY + 24);
+
+  // Center Announcer Banner (ROUND 1, FIGHT, K.O.)
+  if (bannerTimer > 0) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.72)';
+    ctx.fillRect(0, 210, canvas.width, 130);
+    ctx.font = 'italic 900 62px Segoe UI';
+    ctx.fillStyle = '#f43f5e';
+    ctx.textAlign = 'center';
+    ctx.fillText(bannerText, canvas.width / 2, 282);
+    ctx.font = 'bold 20px Segoe UI';
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillText(bannerSub, canvas.width / 2, 318);
+    ctx.restore();
+  }
+}
+
+function updateAndDrawEffects() {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const pt = particles[i];
+    pt.x += pt.vx;
+    pt.y += pt.vy;
+    pt.life--;
+    ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+    ctx.fillStyle = pt.color;
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+    ctx.fill();
+    if (pt.life <= 0) particles.splice(i, 1);
+  }
+  ctx.globalAlpha = 1.0;
+
+  for (let i = floatingTexts.length - 1; i >= 0; i--) {
+    const ft = floatingTexts[i];
+    ft.y -= 1.1;
+    ft.life--;
+    ctx.globalAlpha = Math.min(1, ft.life / 18);
+    ctx.font = 'italic 900 18px Segoe UI';
+    ctx.fillStyle = ft.color;
+    ctx.textAlign = 'center';
+    ctx.fillText(ft.text, ft.x, ft.y);
+    if (ft.life <= 0) floatingTexts.splice(i, 1);
+  }
+  ctx.globalAlpha = 1.0;
+}
+
+// Main 60FPS Loop
+let frameTick = 0;
+function gameLoop() {
+  requestAnimationFrame(gameLoop);
+  frameTick++;
+
+  if (slowMoFrames > 0) {
+    slowMoFrames--;
+    if (frameTick % 2 !== 0) return;
+  }
+
+  if (hitstopFrames > 0) {
+    hitstopFrames--;
+    return;
+  }
+
+  if (bannerTimer > 0) {
+    bannerTimer--;
+    if (bannerTimer === 0 && bannerCallback) {
+      const cb = bannerCallback;
+      bannerCallback = null;
+      cb();
+    }
+  }
+
+  if (gameState === 'FIGHT') {
+    timerAccumulator++;
+    if (timerAccumulator >= 60) {
+      timerAccumulator = 0;
+      roundTimer--;
+      if (roundTimer <= 0) {
+        roundTimer = 0;
+        const winner = p1.hp >= p2.hp ? p1 : p2;
+        const loser = winner === p1 ? p2 : p1;
+        triggerKO(winner, loser);
+      }
+    }
+    p1.update(p2);
+    p2.update(p1);
+  }
+
+  ctx.save();
+  if (screenShake > 0) {
+    const sx = (Math.random() - 0.5) * screenShake;
+    const sy = (Math.random() - 0.5) * screenShake;
+    ctx.translate(sx, sy);
+    screenShake *= 0.85;
+    if (screenShake < 0.4) screenShake = 0;
+  }
+
+  drawStage();
+  if (p1 && p2) {
+    drawFighter(p1);
+    drawFighter(p2);
+    drawHUD();
+  }
+  updateAndDrawEffects();
+  ctx.restore();
+}
+
+gameLoop();
+</script>
+</body>
+</html>
